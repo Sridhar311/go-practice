@@ -1,0 +1,24 @@
+# api keys - never commit
+.env
+.env.*
+
+# notes the notes agent saves
+notes/
+
+# claude code local settings
+.claude/settings.local.json
+
+# go build output
+*.exe
+*.test
+*.out
+/bin/
+time_agent/time_agent
+converter_agent/converter_agent
+shopping_agent/shopping_agent
+notes_agent/notes_agent
+
+# editor / os
+.vscode/
+.idea/
+.DS_Store
