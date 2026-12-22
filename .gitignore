@@ -5,6 +5,9 @@
 # notes the notes agent saves
 notes/
 
+# personal spending from the expense agent
+expenses.csv
+
 # claude code local settings
 .claude/settings.local.json
 
