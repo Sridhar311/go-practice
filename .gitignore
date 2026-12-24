@@ -8,6 +8,12 @@ notes/
 # personal spending from the expense agent
 expenses.csv
 
+# chats and memory from the assistant agent
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
 # claude code local settings
 .claude/settings.local.json
 
