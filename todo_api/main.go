@@ -16,7 +16,23 @@ func main() {
 	addr := flag.String("addr", ":8080", "address to listen on")
 	flag.Parse()
 
-	srv := &server{store: NewStore()}
+	var store TodoStore
+	if dbURL := os.Getenv("DATABASE_URL"); dbURL == "" {
+		store = NewMemoryStore()
+		log.Println("DATABASE_URL not set, using in-memory store")
+	} else {
+		connectCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		db, err := OpenPostgres(connectCtx, dbURL)
+		cancel()
+		if err != nil {
+			log.Fatal(err)
+		}
+		defer db.Close()
+		store = db
+		log.Println("using postgres")
+	}
+
+	srv := &server{store: store}
 
 	httpServer := &http.Server{
 		Addr:              *addr,

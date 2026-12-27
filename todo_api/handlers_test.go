@@ -17,7 +17,7 @@ func TestMain(m *testing.M) {
 }
 
 func newTestHandler() http.Handler {
-	srv := &server{store: NewStore()}
+	srv := &server{store: NewMemoryStore()}
 	return srv.routes()
 }
 
