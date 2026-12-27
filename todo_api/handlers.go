@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -13,7 +14,7 @@ import (
 const maxTitleLen = 200
 
 type server struct {
-	store *Store
+	store TodoStore
 }
 
 func (s *server) routes() http.Handler {
@@ -42,7 +43,13 @@ func (s *server) listTodos(w http.ResponseWriter, r *http.Request) {
 		}
 		done = &b
 	}
-	writeJSON(w, http.StatusOK, s.store.List(done))
+
+	list, err := s.store.List(r.Context(), done)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, list)
 }
 
 func (s *server) getTodo(w http.ResponseWriter, r *http.Request) {
@@ -52,7 +59,7 @@ func (s *server) getTodo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	t, err := s.store.Get(id)
+	t, err := s.store.Get(r.Context(), id)
 	if err != nil {
 		writeStoreError(w, err)
 		return
@@ -75,7 +82,11 @@ func (s *server) createTodo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	t := s.store.Create(title)
+	t, err := s.store.Create(r.Context(), title)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
 	w.Header().Set("Location", fmt.Sprintf("/todos/%d", t.ID))
 	writeJSON(w, http.StatusCreated, t)
 }
@@ -109,7 +120,7 @@ func (s *server) updateTodo(w http.ResponseWriter, r *http.Request) {
 		in.Title = &title
 	}
 
-	t, err := s.store.Update(id, in.Title, in.Done)
+	t, err := s.store.Update(r.Context(), id, in.Title, in.Done)
 	if err != nil {
 		writeStoreError(w, err)
 		return
@@ -124,7 +135,7 @@ func (s *server) deleteTodo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := s.store.Delete(id); err != nil {
+	if err := s.store.Delete(r.Context(), id); err != nil {
 		writeStoreError(w, err)
 		return
 	}
@@ -167,8 +178,6 @@ func readJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 			return fmt.Errorf("invalid json: %v", err)
 		}
 	}
-
-	// reject things like {"title":"a"}{"title":"b"}
 	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		return errors.New("request body must be a single json object")
 	}
@@ -190,5 +199,7 @@ func writeStoreError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusNotFound, err.Error())
 		return
 	}
+	// the real error goes to the log, never to the client
+	log.Printf("store error: %v", err)
 	writeError(w, http.StatusInternalServerError, "something went wrong")
 }

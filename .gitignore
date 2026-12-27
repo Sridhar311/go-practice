@@ -25,3 +25,9 @@ notes_agent/notes_agent
 .vscode/
 .idea/
 .DS_Store
+
+# local databases
+*.db
+*.db-journal
+*.db-wal
+*.db-shm

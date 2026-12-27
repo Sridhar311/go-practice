@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"sync"
@@ -16,19 +17,27 @@ type Todo struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
-// Store keeps todos in memory. Handlers run on separate goroutines,
-// so every access goes through the mutex.
-type Store struct {
+// TodoStore is what the handlers need. Both the memory and sqlite stores
+// satisfy it, so the handlers don't care which one they get.
+type TodoStore interface {
+	List(ctx context.Context, done *bool) ([]Todo, error)
+	Get(ctx context.Context, id int) (Todo, error)
+	Create(ctx context.Context, title string) (Todo, error)
+	Update(ctx context.Context, id int, title *string, done *bool) (Todo, error)
+	Delete(ctx context.Context, id int) error
+}
+
+type MemoryStore struct {
 	mu     sync.RWMutex
 	todos  map[int]Todo
 	nextID int
 }
 
-func NewStore() *Store {
-	return &Store{todos: make(map[int]Todo), nextID: 1}
+func NewMemoryStore() *MemoryStore {
+	return &MemoryStore{todos: make(map[int]Todo), nextID: 1}
 }
 
-func (s *Store) List(done *bool) []Todo {
+func (s *MemoryStore) List(_ context.Context, done *bool) ([]Todo, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
@@ -40,10 +49,10 @@ func (s *Store) List(done *bool) []Todo {
 		list = append(list, t)
 	}
 	slices.SortFunc(list, func(a, b Todo) int { return a.ID - b.ID })
-	return list
+	return list, nil
 }
 
-func (s *Store) Get(id int) (Todo, error) {
+func (s *MemoryStore) Get(_ context.Context, id int) (Todo, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
@@ -54,17 +63,17 @@ func (s *Store) Get(id int) (Todo, error) {
 	return t, nil
 }
 
-func (s *Store) Create(title string) Todo {
+func (s *MemoryStore) Create(_ context.Context, title string) (Todo, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	t := Todo{ID: s.nextID, Title: title, CreatedAt: time.Now().UTC()}
 	s.todos[t.ID] = t
 	s.nextID++
-	return t
+	return t, nil
 }
 
-func (s *Store) Update(id int, title *string, done *bool) (Todo, error) {
+func (s *MemoryStore) Update(_ context.Context, id int, title *string, done *bool) (Todo, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -82,7 +91,7 @@ func (s *Store) Update(id int, title *string, done *bool) (Todo, error) {
 	return t, nil
 }
 
-func (s *Store) Delete(id int) error {
+func (s *MemoryStore) Delete(_ context.Context, id int) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
